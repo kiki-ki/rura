@@ -52,15 +52,18 @@ expect() {
   fi
 }
 
-run "rura add $tmp/work work"
-run 'rura @work; print -r -- "pwd=$PWD"'
-expect 'jumping changes the shell directory' "*pwd=${tmp:A}/work*"
+expect_pwd() {
+  run 'print -r -- "pwd=$PWD"'
+  expect $1 "*pwd=$2"$'\r'"*"
+}
 
-# Tab completes the memory name, and the completed line runs
-zpty -wn shell $'cd /; rura @wo\t'
-zpty -w shell '; print -r -- "pwd=$PWD"'
-wait_prompt
-expect 'tab completes the memory name' "*pwd=${tmp:A}/work*"
+run "rura add $tmp/work work"
+run 'rura @work'
+expect_pwd 'jumping changes the shell directory' ${tmp:A}/work
+
+run 'cd /'
+run $'rura @wo\t'
+expect_pwd 'tab completes the memory name' ${tmp:A}/work
 
 if (( failures )); then
   print "\n$failures failure(s)"
