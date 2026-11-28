@@ -53,6 +53,13 @@ rura @<TAB>
 
 - `RURA_MEMORY_DIR` - Directory where memories (symlinks) are stored. (Default: `~/.rura`)
 
+## Development
+
+```sh
+zsh tests/rura.test.zsh  # unit tests
+zsh tests/e2e.test.zsh   # drives a real interactive zsh through a pseudo-terminal
+```
+
 ## License
 
 MIT License
