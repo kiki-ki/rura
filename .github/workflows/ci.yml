@@ -34,10 +34,6 @@ jobs:
     needs: [test]
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          if [[ "$FAILED" == "true" ]]; then
-            echo "Checks failed"
-            exit 1
-          fi
-        env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      - uses: kiki-ki/actions/status-check@e83b7572eeb1e592c8eea0d52460f87ea66987a5 # v1.0.0
+        with:
+          needs: ${{ toJSON(needs) }}
