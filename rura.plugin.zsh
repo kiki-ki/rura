@@ -1,6 +1,6 @@
 # ⚡ Rura - A simple zsh plugin to memorize and jump to directories
 
-typeset -g RURA_VERSION="0.2.1"
+typeset -g RURA_VERSION="0.3.0"
 typeset -g RURA_MEMORY_DIR="${RURA_MEMORY_DIR:-$HOME/.rura}"
 
 () {
