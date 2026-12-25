@@ -22,7 +22,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh
       - name: Syntax check
-        run: zsh -n rura.plugin.zsh _rura
+        run: zsh -n rura.plugin.zsh functions/*
       - name: Unit tests
         run: zsh tests/rura.test.zsh
       - name: End-to-end tests

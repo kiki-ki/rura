@@ -3,7 +3,8 @@
 local tmp=$(mktemp -d)
 trap 'rm -rf $tmp' EXIT
 export RURA_MEMORY_DIR=$tmp/memories
-source ${0:A:h:h}/rura.plugin.zsh
+local plugin=${0:A:h:h}/rura.plugin.zsh
+source $plugin
 
 # rura stores resolved paths, and the temp dir is a symlink on macOS
 local dirs=${tmp:A}/dirs
@@ -41,6 +42,13 @@ assert_eq 'add resolves a relative directory' $dirs/work "$(target relative)"
 assert_eq 'add refuses an existing name' 'Error: Memory @work already exists' "$(error_of rura add $dirs/work work)"
 assert_eq 'add refuses a missing directory' "Error: Directory not found: $dirs/nope" "$(error_of rura add $dirs/nope nope)"
 assert_eq 'add requires a name' 'Error: Both directory and memory name are required' "$(error_of rura add $dirs/work)"
+memorize_removed gone
+assert_eq 'add refuses the name of a broken memory' 'Error: Memory @gone already exists' "$(error_of rura add $dirs/work gone)"
+mkdir $dirs/'a\tb'
+assert_eq 'add prints a backslash as is' "⚡ Memorized: @bs -> $dirs/a\\tb" "$(rura add $dirs/'a\tb' bs)"
+rm -rf $RURA_MEMORY_DIR
+memorize work
+assert_eq 'add creates the memory directory' $dirs/work "$(target work)"
 for name in a/b @x . ..; do
   assert_eq "add refuses the name ${(q-)name}" "Error: Invalid memory name: $name" "$(error_of rura add $dirs/work $name)"
 done
@@ -70,6 +78,9 @@ rura delete work <<< n >/dev/null
 assert_eq 'delete keeps the memory unless confirmed' $dirs/work "$(target work)"
 rura delete work <<< y >/dev/null
 assert_eq 'delete forgets the memory when confirmed' '' "$(target work)"
+memorize work
+rura delete @work <<< y >/dev/null
+assert_eq 'delete accepts the name with @' '' "$(target work)"
 assert_eq 'delete of an unknown name fails' 'Error: No memory of @nope' "$(error_of rura delete nope)"
 
 fresh
@@ -83,6 +94,26 @@ assert_eq 'prune reports nothing to do' 'No broken memories found.' "$(rura prun
 assert_eq 'version prints the version' "rura version $RURA_VERSION" "$(rura version)"
 assert_eq 'help prints the usage' '⚡ Rura - Memorize and jump to directories.' "$(rura help | head -1)"
 assert_eq 'unknown command fails' 'Error: Unknown command: nope' "$(error_of rura nope)"
+
+# Runs the code in a new shell, to load the plugin under other settings
+in_shell() { zsh -f -c "$1" 2>&1 }
+
+fresh
+memorize work
+assert_eq 'sourcing by a relative path adds an absolute fpath' ${plugin:h}/functions \
+  "$(in_shell "cd ${(q)plugin:h}; source ./rura.plugin.zsh; print -r -- \$fpath[-1]")"
+assert_eq 'sourcing twice adds fpath once' 1 \
+  "$(in_shell "source ${(q)plugin}; source ${(q)plugin}; print \${#\${(M)fpath:#${(q)plugin:h}/functions}}")"
+assert_eq 'aliases do not leak into the functions' '⚡ Rura - Memorize and jump to directories.' \
+  "$(in_shell "alias cat='echo aliased' print='echo aliased'; source ${(q)plugin}; rura help" | head -1)"
+for opt in ksh_arrays no_glob; do
+  assert_eq "list works under $opt" "   @work        -> $dirs/work" \
+    "$(in_shell "setopt $opt; source ${(q)plugin}; rura list")"
+done
+assert_eq 'no arguments prints the usage under nounset' '⚡ Rura - Memorize and jump to directories.' \
+  "$(in_shell "setopt nounset; source ${(q)plugin}; rura" | head -1)"
+assert_eq 'jump respects auto_pushd and chpwd hooks' "hook $dirs/work"$'\n1' \
+  "$(in_shell "chpwd() { print -r hook \$PWD }; setopt auto_pushd; source ${(q)plugin}; rura @work; print \$#dirstack")"
 
 (( failures )) && { print "\n$failures failure(s)"; exit 1 }
 print "\nall passed"

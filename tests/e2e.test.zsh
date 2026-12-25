@@ -65,6 +65,14 @@ run 'cd /'
 run $'rura @wo\t'
 expect_pwd 'tab completes the memory name' ${tmp:A}/work
 
+run "rura add $tmp/work a:b"
+run 'cd /'
+run $'rura @a\t'
+expect_pwd 'tab completes a name containing a colon' ${tmp:A}/work
+
+run $'rura delete @wo\t<<< y'
+expect 'tab completes delete with a leading @' '*Forgot: @work*'
+
 if (( failures )); then
   print "\n$failures failure(s)"
   exit 1
