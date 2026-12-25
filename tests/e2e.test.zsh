@@ -61,6 +61,9 @@ run "rura add $tmp/work work"
 run 'rura @work'
 expect_pwd 'jumping changes the shell directory' ${tmp:A}/work
 
+run 'rura list'
+expect 'list on a terminal adds only colors' '*[^}]  @work *'
+
 run 'cd /'
 run $'rura @wo\t'
 expect_pwd 'tab completes the memory name' ${tmp:A}/work

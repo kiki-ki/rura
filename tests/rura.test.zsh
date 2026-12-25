@@ -95,7 +95,7 @@ assert_eq 'version prints the version' "rura version $RURA_VERSION" "$(rura vers
 assert_eq 'help prints the usage' '⚡ Rura - Memorize and jump to directories.' "$(rura help | head -1)"
 assert_eq 'unknown command fails' 'Error: Unknown command: nope' "$(error_of rura nope)"
 
-in_shell() { zsh -f -c "$1" 2>&1 }
+in_shell() { env -u FPATH zsh -f -c "$1" 2>&1 }
 
 fresh
 memorize work
@@ -103,9 +103,14 @@ assert_eq 'sourcing by a relative path adds an absolute fpath' ${plugin:h}/funct
   "$(in_shell "cd ${(q)plugin:h}; source ./rura.plugin.zsh; print -r -- \$fpath[-1]")"
 assert_eq 'sourcing twice adds fpath once' 1 \
   "$(in_shell "source ${(q)plugin}; source ${(q)plugin}; print \${#\${(M)fpath:#${(q)plugin:h}/functions}}")"
+ln -s $plugin $tmp/link.zsh
+assert_eq 'sourcing through a symlink finds the functions' "rura version $RURA_VERSION" \
+  "$(in_shell "source ${(q)tmp}/link.zsh; rura version")"
+assert_eq 'resetting fpath after sourcing keeps the command' "rura version $RURA_VERSION" \
+  "$(in_shell "source ${(q)plugin}; fpath=(); rura version")"
 assert_eq 'aliases do not leak into the functions' '⚡ Rura - Memorize and jump to directories.' \
   "$(in_shell "alias cat='echo aliased' print='echo aliased'; source ${(q)plugin}; rura help" | head -1)"
-for opt in ksh_arrays no_glob; do
+for opt in ksh_arrays no_glob ignore_braces ignore_close_braces; do
   assert_eq "list works under $opt" "   @work        -> $dirs/work" \
     "$(in_shell "setopt $opt; source ${(q)plugin}; rura list")"
 done

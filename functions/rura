@@ -60,7 +60,7 @@ _rura_add() {
     return
   fi
 
-  if ! { command mkdir -p -- "$RURA_MEMORY_DIR" && command ln -s "${dir:A}" "$RURA_MEMORY_DIR/@$name" }; then
+  if ! { command mkdir -p -- "$RURA_MEMORY_DIR" && command ln -s "${dir:A}" "$RURA_MEMORY_DIR/@$name"; }; then
     _rura_error "Failed to memorize @$name"
     return
   fi
@@ -116,7 +116,7 @@ _rura_list() {
   fi
 
   if [[ -t 1 ]]; then
-    ok="${(%):-%F{green}}" ng="${(%):-%F{red}}" end="${(%):-%f}"
+    ok="${(%):-%2F}" ng="${(%):-%1F}" end="${(%):-%f}"
   fi
 
   for mem in "${(@)memories:t}"; do
