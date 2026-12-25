@@ -12,7 +12,7 @@ git clone https://github.com/kiki-ki/rura.git ~/.zsh/rura
 echo "source ~/.zsh/rura/rura.plugin.zsh" >> ~/.zshrc
 ```
 
-*Note: Rura automatically adds itself to `fpath` for completions.*
+*Note: Rura adds its `functions` directory to `fpath`. Load it before `compinit` to get completions.*
 
 ### Plugin Managers
 

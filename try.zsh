@@ -4,12 +4,11 @@ TMP_HOME=$(mktemp -d)
 PLUGIN_DIR=$PWD
 
 cat <<EOF > "$TMP_HOME/.zshrc"
-fpath=("$PLUGIN_DIR" \$fpath)
+export RURA_MEMORY_DIR="$TMP_HOME/.config/rura"
+source "$PLUGIN_DIR/rura.plugin.zsh"
 autoload -Uz compinit
 compinit
 
-export RURA_MEMORY_DIR="$TMP_HOME/.config/rura"
-source "$PLUGIN_DIR/rura.plugin.zsh"
 PS1="%F{yellow}[RURA TEST]%f %~ %# "
 
 echo "🧪 Rura Sandbox Shell Started!"

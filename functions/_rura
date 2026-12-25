@@ -1,0 +1,54 @@
+#compdef rura
+
+_rura_memories() {
+  local prefix="$1" mem name target
+  local -a items
+  for mem in "$RURA_MEMORY_DIR"/@*(N@); do
+    name="$prefix${${mem:t}#@}"
+    zstat -A target +link -- "$mem"
+    target="${(D)target}"
+    [[ -d "$mem" ]] || target="✖ $target"
+    items+=( "${name//:/\\:}:${target//:/\\:}" )
+  done
+  _describe -t memories 'memory' items
+}
+
+_rura_commands() {
+  local -a items=(
+    'add:Memorize a directory'
+    'delete:Forget a memory'
+    'list:List memories'
+    'prune:Forget every memory whose location is gone'
+    'help:Show help'
+    'version:Show version'
+  )
+  _describe -t commands 'command' items
+}
+
+_rura() {
+  local curcontext="$curcontext" state
+  local -a line
+  local -A opt_args
+
+  zmodload -F zsh/stat b:zstat
+
+  _arguments -C '1: :->cmd' '*:: :->args' && return
+
+  case "$state" in
+    cmd)
+      # The leading space stops _alternative from inserting its own arguments
+      _alternative 'memories:memory: _rura_memories @' 'commands:command: _rura_commands' ;;
+    args)
+      case "$line[1]:$CURRENT" in
+        (delete|d):2)
+          _rura_memories "${(M)PREFIX#@}" ;;
+        (add|a):2)
+          _directories ;;
+        (add|a):3)
+          _message "memory name (e.g. work)" ;;
+      esac
+      ;;
+  esac
+}
+
+_rura "$@"

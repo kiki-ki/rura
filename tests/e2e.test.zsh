@@ -61,9 +61,20 @@ run "rura add $tmp/work work"
 run 'rura @work'
 expect_pwd 'jumping changes the shell directory' ${tmp:A}/work
 
+run 'rura list'
+expect 'list on a terminal adds only colors' '*[^}]  @work *'
+
 run 'cd /'
 run $'rura @wo\t'
 expect_pwd 'tab completes the memory name' ${tmp:A}/work
+
+run "rura add $tmp/work a:b"
+run 'cd /'
+run $'rura @a\t'
+expect_pwd 'tab completes a name containing a colon' ${tmp:A}/work
+
+run $'rura delete @wo\t<<< y'
+expect 'tab completes delete with a leading @' '*Forgot: @work*'
 
 if (( failures )); then
   print "\n$failures failure(s)"

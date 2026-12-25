@@ -1,0 +1,193 @@
+zmodload -F zsh/stat b:zstat
+
+_rura_error() {
+  print -ru2 -- "Error: $1"
+  (( $# > 1 )) && print -ru2 -- "$2"
+  return 1
+}
+
+_rura_confirm() {
+  local yn
+  print -rn -- "$1 [y/N]: "
+  read -r yn
+  [[ "$yn" == [yY] ]] && return 0
+  print "Cancelled"
+  return 1
+}
+
+_rura_recall() {
+  local -a link
+  [[ -L "$RURA_MEMORY_DIR/@$1" ]] || return 1
+  zstat -A link +link -- "$RURA_MEMORY_DIR/@$1" && REPLY="$link[1]"
+}
+
+_rura_forget() {
+  command unlink "$RURA_MEMORY_DIR/@$1" || return 1
+  print -r -- "⚡ Forgot: @$1"
+}
+
+_rura_resolve() {
+  emulate -L zsh
+  local name="${1#@}"
+
+  if ! _rura_recall "$name"; then
+    _rura_error "No memory of @$name" "Run 'rura list' to recall available memories"
+    return
+  fi
+  [[ -d "$REPLY" ]] || _rura_error "The location for memory @$name no longer exists: $REPLY"
+}
+
+_rura_add() {
+  local dir="$1" name="$2" REPLY
+
+  if [[ -z "$dir" || -z "$name" ]]; then
+    _rura_error "Both directory and memory name are required" "Usage: rura add <directory> <name>"
+    return
+  fi
+
+  if [[ "$name" == */* || "$name" == @* || "$name" == "." || "$name" == ".." ]]; then
+    _rura_error "Invalid memory name: $name" "A name cannot contain '/', start with '@', or be '.' or '..'"
+    return
+  fi
+
+  if [[ ! -d "$dir" ]]; then
+    _rura_error "Directory not found: $dir"
+    return
+  fi
+
+  if _rura_recall "$name"; then
+    _rura_error "Memory @$name already exists" "Use 'rura delete $name' first to overwrite it"
+    return
+  fi
+
+  if ! { command mkdir -p -- "$RURA_MEMORY_DIR" && command ln -s "${dir:A}" "$RURA_MEMORY_DIR/@$name"; }; then
+    _rura_error "Failed to memorize @$name"
+    return
+  fi
+  print -r -- "⚡ Memorized: @$name -> ${dir:A}"
+}
+
+_rura_delete() {
+  local name="${1#@}" REPLY
+
+  if [[ -z "$name" ]]; then
+    _rura_error "Memory name is required" "Usage: rura delete <name>"
+    return
+  fi
+
+  if ! _rura_recall "$name"; then
+    _rura_error "No memory of @$name"
+    return
+  fi
+
+  _rura_confirm "Forget memory '@$name' -> $REPLY?" || return 0
+  _rura_forget "$name"
+}
+
+_rura_prune() {
+  local -a broken=( "$RURA_MEMORY_DIR"/@*(N@-^/) )
+  local name REPLY ret=0
+  broken=( "${(@)${(@)broken:t}#@}" )
+
+  if (( ! $#broken )); then
+    print "No broken memories found."
+    return 0
+  fi
+
+  print "These memories point to locations that no longer exist:"
+  for name in "${broken[@]}"; do
+    _rura_recall "$name" && print -r -- "  @$name -> $REPLY"
+  done
+
+  _rura_confirm "Forget them all?" || return 0
+  for name in "${broken[@]}"; do
+    _rura_forget "$name" || ret=1
+  done
+  return ret
+}
+
+_rura_list() {
+  local -a memories=( "$RURA_MEMORY_DIR"/@*(N@) )
+  local mem marker color ok ng end REPLY
+
+  if (( ! $#memories )); then
+    print "No memories found."
+    return 0
+  fi
+
+  if [[ -t 1 ]]; then
+    ok="${(%):-%2F}" ng="${(%):-%1F}" end="${(%):-%f}"
+  fi
+
+  for mem in "${(@)memories:t}"; do
+    _rura_recall "${mem#@}" || continue
+    if [[ -d "$REPLY" ]]; then
+      marker=" " color="$ok"
+    else
+      marker="✖" color="$ng"
+    fi
+    printf " %s%s %-12s%s -> %s\n" "$color" "$marker" "$mem" "$end" "$REPLY"
+  done
+}
+
+_rura_help() {
+  command cat << 'EOF'
+⚡ Rura - Memorize and jump to directories.
+
+Usage:
+  rura @<name>                   # Jump to a memory
+  rura add|a <directory> <name>  # Memorize a directory
+  rura delete|d <name>           # Forget a memory
+  rura list|l                    # List all memories
+  rura prune|p                   # Forget every memory whose location is gone
+  rura help|h                    # Show this help message
+  rura version|v                 # Show version
+
+Examples:
+  rura @work                       # Jump to 'work'
+  rura add . work                  # Memorize current dir as 'work'
+  rura add /path/to/dir myproject  # Memorize specific directory
+  rura delete work                 # Forget 'work' memory
+  rura list                        # List all memories
+  rura prune                       # Forget all broken memories
+EOF
+}
+
+_rura_command() {
+  emulate -L zsh
+  local cmd="$1"
+  (( $# )) && shift
+
+  case "$cmd" in
+    add|a)
+      _rura_add "$@" ;;
+    delete|d)
+      _rura_delete "$@" ;;
+    list|l)
+      _rura_list ;;
+    prune|p)
+      _rura_prune ;;
+    version|v)
+      print -r -- "rura version $RURA_VERSION" ;;
+    help|h|"")
+      _rura_help ;;
+    *)
+      _rura_error "Unknown command: $cmd"
+      _rura_help
+      return 1
+      ;;
+  esac
+}
+
+rura() {
+  case "${1-}" in
+    @*)
+      local REPLY
+      _rura_resolve "$1" && builtin cd -- "$REPLY"
+      ;;
+    *)
+      _rura_command "$@" ;;
+  esac
+}
+
+rura "$@"
