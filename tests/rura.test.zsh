@@ -95,7 +95,6 @@ assert_eq 'version prints the version' "rura version $RURA_VERSION" "$(rura vers
 assert_eq 'help prints the usage' '⚡ Rura - Memorize and jump to directories.' "$(rura help | head -1)"
 assert_eq 'unknown command fails' 'Error: Unknown command: nope' "$(error_of rura nope)"
 
-# Runs the code in a new shell, to load the plugin under other settings
 in_shell() { zsh -f -c "$1" 2>&1 }
 
 fresh
@@ -112,8 +111,8 @@ for opt in ksh_arrays no_glob; do
 done
 assert_eq 'no arguments prints the usage under nounset' '⚡ Rura - Memorize and jump to directories.' \
   "$(in_shell "setopt nounset; source ${(q)plugin}; rura" | head -1)"
-assert_eq 'jump respects auto_pushd and chpwd hooks' "hook $dirs/work"$'\n1' \
-  "$(in_shell "chpwd() { print -r hook \$PWD }; setopt auto_pushd; source ${(q)plugin}; rura @work; print \$#dirstack")"
+assert_eq 'jump runs cd and chpwd hooks under the user options' 'on on' \
+  "$(in_shell "chpwd() { print \$options[extendedglob] \$options[pushdignoredups] }; setopt extended_glob pushd_ignore_dups; source ${(q)plugin}; rura @work")"
 
 (( failures )) && { print "\n$failures failure(s)"; exit 1 }
 print "\nall passed"

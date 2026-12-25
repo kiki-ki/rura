@@ -1,11 +1,10 @@
 #compdef rura
 
-# Completes memory names, each prefixed with $1
 _rura_memories() {
+  local prefix="$1" mem name target
   local -a items
-  local mem name target
   for mem in "$RURA_MEMORY_DIR"/@*(N@); do
-    name="$1${${mem:t}#@}"
+    name="$prefix${${mem:t}#@}"
     zstat -A target +link -- "$mem"
     target="${(D)target}"
     [[ -d "$mem" ]] || target="✖ $target"
